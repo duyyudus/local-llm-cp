@@ -20,6 +20,8 @@ import {
   DEFAULT_UV,
   ENGINES,
   payloadFromForm,
+  llamaRunDirectory,
+  resolvePath,
   validateForm,
   withEngine,
   type ComfyFormState,
@@ -141,6 +143,7 @@ export function ProfileForm({
     apply: Picker["apply"],
     pickerTitle: string,
     directory = false,
+    browseFrom = value,
   ) => (
     <label className="form-control sm:col-span-2" key={label}>
       <span className="label-text">{label}</span>
@@ -153,7 +156,7 @@ export function ProfileForm({
         />
         <button
           className="btn btn-sm btn-outline shrink-0"
-          onClick={() => setPicker({ title: pickerTitle, directory, value, apply })}
+          onClick={() => setPicker({ title: pickerTitle, directory, value: browseFrom, apply })}
           type="button"
         >
           <FolderOpen className="h-4 w-4" />
@@ -207,30 +210,33 @@ export function ProfileForm({
   const llamaFields = (
     <>
       {pathField(
+        "Working directory",
+        "folder of the server executable",
+        form.working_dir,
+        (current, path) => ({ ...current, working_dir: path }),
+        "Choose the working directory",
+        true,
+      )}
+      <p className="-mt-2 text-xs text-zinc-500 sm:col-span-2">
+        Relative paths in the executable and arguments below are resolved from here.
+      </p>
+      {pathField(
         "Server executable",
         "/path/to/llama-server",
         form.executable_path,
         (current, path) => ({ ...current, executable_path: path }),
         "Choose the server executable",
+        false,
+        resolvePath(form.working_dir, form.executable_path, true),
       )}
-      <label className="form-control sm:col-span-2">
-        <span className="label-text">Working directory</span>
-        <input
-          className="input input-bordered input-sm font-mono text-xs"
-          onChange={(event) => update("working_dir", event.target.value)}
-          placeholder="folder of the server executable"
-          value={form.working_dir}
-        />
-        <span className="mt-1 text-xs text-zinc-500">
-          Relative paths in the arguments below are resolved from here.
-        </span>
-      </label>
       {pathField(
         "Model path",
         "/path/to/model.gguf",
         form.model_path,
         (current, path) => ({ ...current, model_path: path }),
         "Choose a model file",
+        false,
+        resolvePath(llamaRunDirectory(form), form.model_path),
       )}
       <label className="form-control sm:col-span-2">
         <span className="label-text">Alias</span>

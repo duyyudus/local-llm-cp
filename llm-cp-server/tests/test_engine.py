@@ -93,6 +93,18 @@ def test_working_dir_defaults_to_the_executable_folder() -> None:
     assert working_dir(make_profile(executable_path="llama-server")) is None
 
 
+def test_relative_executable_resolves_from_the_working_directory() -> None:
+    profile = make_profile(executable_path="./build/bin/llama-server", working_dir="/srv/llama")
+    assert build_argv(profile)[0] == "/srv/llama/build/bin/llama-server"
+    assert working_dir(profile) == "/srv/llama"
+    home = make_profile(executable_path="build/llama-server", working_dir="~/llama.cpp")
+    assert build_argv(home)[0] == "~/llama.cpp/build/llama-server"
+    # A bare name is still looked up on PATH.
+    assert build_argv(make_profile(executable_path="llama-server", working_dir="/srv"))[0] == (
+        "llama-server"
+    )
+
+
 def test_command_line_shows_the_directory_change() -> None:
     line = command_line(["./llama-server"], {"A": "1"}, "/opt/my llama")
     assert line == "cd '/opt/my llama' && A=1 ./llama-server"

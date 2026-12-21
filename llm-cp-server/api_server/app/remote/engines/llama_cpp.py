@@ -117,8 +117,16 @@ def validate(profile: ProfileLike) -> None:
         raise ValueError(f"llama.cpp has no engine options, got: {unknown}")
 
 
+def executable(profile: ProfileLike) -> str:
+    """A relative executable path is resolved from the working directory."""
+    path = profile.executable_path
+    if profile.working_dir and "/" in path and not path.startswith(("/", "~")):
+        return posixpath.normpath(posixpath.join(profile.working_dir, path))
+    return path
+
+
 def build_argv(profile: ProfileLike) -> list[str]:
-    argv = [profile.executable_path]
+    argv = [executable(profile)]
     if profile.model_path:
         argv += ["--model", profile.model_path]
     if profile.alias:

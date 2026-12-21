@@ -5,6 +5,8 @@ import {
   emptyForm,
   formFromProfile,
   payloadFromForm,
+  llamaRunDirectory,
+  resolvePath,
   validateForm,
   withEngine,
 } from "./form";
@@ -184,5 +186,30 @@ describe("profile form", () => {
     expect(validateForm({ ...valid, port: "70000" })).toBe("Port must be 1 to 65535");
     expect(validateForm({ ...valid, ctx_size: "8k" })).toBe("Context size must be a whole number");
     expect(validateForm(valid)).toBeNull();
+  });
+});
+
+describe("resolvePath", () => {
+  it("resolves a relative path from the working directory", () => {
+    expect(resolvePath("/mnt/data/llama.cpp/", "./build/bin/llama-server")).toBe(
+      "/mnt/data/llama.cpp/build/bin/llama-server",
+    );
+    expect(resolvePath("~/llama.cpp", "build/llama-server")).toBe("~/llama.cpp/build/llama-server");
+    expect(resolvePath("/srv", "model.gguf")).toBe("/srv/model.gguf");
+  });
+
+  it("leaves absolute paths, commands on PATH and an empty directory alone", () => {
+    expect(resolvePath("/srv", "/opt/llama-server")).toBe("/opt/llama-server");
+    expect(resolvePath("/srv", "~/llama-server")).toBe("~/llama-server");
+    expect(resolvePath("/srv", "llama-server", true)).toBe("llama-server");
+    expect(resolvePath("", "./llama-server")).toBe("./llama-server");
+    expect(resolvePath("/srv", "")).toBe("");
+  });
+
+  it("finds the folder the server runs in", () => {
+    const form = { ...emptyForm, executable_path: "/opt/llama/llama-server" };
+    expect(llamaRunDirectory(form)).toBe("/opt/llama");
+    expect(llamaRunDirectory({ ...form, working_dir: "/srv/models" })).toBe("/srv/models");
+    expect(llamaRunDirectory({ ...form, executable_path: "llama-server" })).toBe("");
   });
 });

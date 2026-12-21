@@ -207,6 +207,14 @@ function engineOf(name: string): Engine {
   return ENGINES.find((engine) => engine.value === name)?.value ?? "llama.cpp";
 }
 
+/** The folder a llama.cpp server runs in: the working directory, else the executable's. */
+export function llamaRunDirectory(form: ProfileFormState): string {
+  if (form.working_dir.trim()) return form.working_dir.trim();
+  const executable = form.executable_path.trim();
+  const index = executable.lastIndexOf("/");
+  return /^[/~]/.test(executable) && index > 0 ? executable.slice(0, index) : "";
+}
+
 export function formFromProfile(profile: ProfilePayload): ProfileFormState {
   const engine = engineOf(profile.engine);
   const comfyui = engine === "comfyui";
@@ -307,4 +315,16 @@ export function validateForm(form: ProfileFormState): string | null {
     }
   }
   return null;
+}
+
+/**
+ * Where a relative path points when the server runs in `workingDir`. With `searchesPath`, a
+ * bare name is a command looked up on PATH, as for an executable, and is left alone.
+ */
+export function resolvePath(workingDir: string, path: string, searchesPath = false): string {
+  const base = workingDir.trim().replace(/\/+$/, "");
+  const target = path.trim();
+  if (!base || !target || /^[/~]/.test(target)) return target;
+  if (searchesPath && !target.includes("/")) return target;
+  return `${base}/${target.replace(/^(\.\/)+/, "")}`;
 }
