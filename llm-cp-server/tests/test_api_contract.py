@@ -12,6 +12,7 @@ async def test_health_and_host(client) -> None:
     host = (await client.get("/host")).json()
     assert host["mode"] == "local"
     assert host["connected"] is True
+    assert host["address"]
 
 
 async def test_profile_crud(client) -> None:

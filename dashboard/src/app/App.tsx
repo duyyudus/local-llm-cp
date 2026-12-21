@@ -372,8 +372,10 @@ export function App() {
         <aside className="flex max-h-[50vh] shrink-0 flex-col overflow-hidden border-b border-zinc-800 bg-zinc-900/40 lg:max-h-none lg:w-[var(--sidebar)] lg:border-b-0">
           <ProfileList
             busyId={busyId}
+            hostAddress={host?.address ?? null}
             loading={loading}
             now={now}
+            onCopyError={setActionError}
             onCreate={() => openEditor(null)}
             onDelete={(profile) => setConfirm({ kind: "delete", profile })}
             onDuplicate={(profile) => void runAction(profile, () => api.duplicateProfile(profile.id))}

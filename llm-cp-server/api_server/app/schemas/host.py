@@ -11,6 +11,7 @@ class HostRead(BaseModel):
     connected: bool
     error: str | None = None
     gpu_error: str | None = None
+    address: str | None = None
 
 
 class DirEntryRead(BaseModel):

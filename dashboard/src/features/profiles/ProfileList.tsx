@@ -1,7 +1,9 @@
 import {
+  Check,
   Copy,
   Download,
   GripVertical,
+  Link,
   Pencil,
   Play,
   Plus,
@@ -10,11 +12,14 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { Profile } from "../../api";
 import { classNames } from "../../lib/classNames";
+import { copyText } from "../../lib/clipboard";
+import { errorMessage } from "../../lib/format";
 import { baseName, formatUptime } from "../../lib/format";
+import { endpointUrl } from "./endpoint";
 import { RunStatusBadge, isActive } from "./status";
 
 type DropTarget = { id: string; after: boolean };
@@ -31,8 +36,10 @@ export function ProfileList({
   loading,
   selectedId,
   busyId,
+  hostAddress,
   now,
   onSelect,
+  onCopyError,
   onCreate,
   onEdit,
   onDuplicate,
@@ -49,8 +56,10 @@ export function ProfileList({
   loading: boolean;
   selectedId: string | null;
   busyId: string | null;
+  hostAddress: string | null;
   now: number;
   onSelect: (profile: Profile) => void;
+  onCopyError: (message: string) => void;
   onCreate: () => void;
   onEdit: (profile: Profile) => void;
   onDuplicate: (profile: Profile) => void;
@@ -66,7 +75,23 @@ export function ProfileList({
   const fileInput = useRef<HTMLInputElement>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const ids = profiles.map((profile) => profile.id);
+
+  useEffect(() => {
+    if (!copiedId) return;
+    const timer = window.setTimeout(() => setCopiedId(null), 1500);
+    return () => window.clearTimeout(timer);
+  }, [copiedId]);
+
+  async function copyEndpoint(profile: Profile) {
+    try {
+      await copyText(endpointUrl(profile, hostAddress));
+      setCopiedId(profile.id);
+    } catch (error) {
+      onCopyError(errorMessage(error));
+    }
+  }
 
   function reorder(next: string[]) {
     if (next.join() !== ids.join()) onReorder(next);
@@ -290,6 +315,19 @@ export function ProfileList({
                 <button className="btn btn-xs btn-ghost" onClick={() => onEdit(profile)} type="button">
                   <Pencil className="h-3.5 w-3.5" />
                   Edit
+                </button>
+                <button
+                  className="btn btn-xs btn-ghost"
+                  onClick={() => void copyEndpoint(profile)}
+                  title={endpointUrl(profile, hostAddress)}
+                  type="button"
+                >
+                  {copiedId === profile.id ? (
+                    <Check className="h-3.5 w-3.5 text-success" />
+                  ) : (
+                    <Link className="h-3.5 w-3.5" />
+                  )}
+                  {copiedId === profile.id ? "Copied" : "Copy URL"}
                 </button>
                 <button
                   className="btn btn-xs btn-ghost"

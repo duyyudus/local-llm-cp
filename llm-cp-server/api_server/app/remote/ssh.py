@@ -35,6 +35,7 @@ class SSHExecutor:
         self._lock = asyncio.Lock()
         self._last_attempt = 0.0
         self._error: str | None = None
+        self._address: str | None = None
 
     @property
     def target(self) -> str:
@@ -49,6 +50,7 @@ class SSHExecutor:
             target=self.target,
             connected=self._conn is not None,
             error=self._error,
+            address=self._address,
         )
 
     async def close(self) -> None:
@@ -98,6 +100,9 @@ class SSHExecutor:
                 logger.warning(self._error)
                 raise RemoteUnavailableError(self._error) from exc
             self._error = None
+            peer = self._conn.get_extra_info("peername")
+            if peer:
+                self._address = str(peer[0])
             logger.info("Connected to %s", self.target)
             return self._conn
 

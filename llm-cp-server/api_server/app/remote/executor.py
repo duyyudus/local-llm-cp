@@ -30,6 +30,8 @@ class ConnectionState:
     target: str
     connected: bool
     error: str | None = None
+    # IP address of the GPU host, as other machines on the network reach it.
+    address: str | None = None
 
 
 @dataclass(frozen=True)

@@ -4,6 +4,7 @@ import asyncio
 import contextlib
 import os
 import signal
+import socket
 from collections.abc import AsyncIterator
 from pathlib import Path
 
@@ -18,12 +19,29 @@ from api_server.app.remote.executor import (
 )
 
 
+def primary_address() -> str:
+    """The address of the interface that routes outward; connecting a UDP socket sends nothing."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+            probe.connect(("10.255.255.255", 1))
+            return str(probe.getsockname()[0])
+    except OSError:
+        return "127.0.0.1"
+
+
 class LocalExecutor:
     """Runs commands on this machine. Used for development, tests and same-box installs."""
 
+    def __init__(self) -> None:
+        self._address: str | None = None
+
     @property
     def state(self) -> ConnectionState:
-        return ConnectionState(mode="local", target="localhost", connected=True)
+        if self._address is None:
+            self._address = primary_address()
+        return ConnectionState(
+            mode="local", target="localhost", connected=True, address=self._address
+        )
 
     async def close(self) -> None:
         return None

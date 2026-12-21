@@ -91,6 +91,7 @@ function mockFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Respon
       connected: hostConnected,
       error: null,
       gpu_error: null,
+      address: "192.168.1.20",
     });
   }
   if (path === "/host/shutdown") {
@@ -207,6 +208,18 @@ describe("App", () => {
     expect(within(row).getByText("ctx 32768")).toBeInTheDocument();
     expect(within(row).getByText("stopped")).toBeInTheDocument();
     expect(await screen.findByText("me@gpu:22")).toBeInTheDocument();
+  });
+
+  it("copies the profile endpoint URL with the host address", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    vi.stubGlobal("isSecureContext", true);
+    profiles = [makeProfile()];
+    render(<App />);
+    await screen.findByText("me@gpu:22");
+    fireEvent.click(await screen.findByRole("button", { name: "Copy URL" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("http://192.168.1.20:8080/v1"));
+    expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
   });
 
   it("starts a profile and streams its log into the console", async () => {

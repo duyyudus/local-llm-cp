@@ -87,6 +87,7 @@ export type HostInfo = {
   connected: boolean;
   error: string | null;
   gpu_error: string | null;
+  address: string | null;
 };
 
 export type DirEntry = { name: string; is_dir: boolean; size: number | null };
