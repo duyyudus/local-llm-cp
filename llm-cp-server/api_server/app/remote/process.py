@@ -48,12 +48,15 @@ class ProcessManager:
         self._settings = settings
         self._state_dir: str | None = None
 
+    async def home_dir(self) -> str:
+        result = await self._executor.run(bash('printf %s "$HOME"'))
+        return result.stdout.strip()
+
     async def state_dir(self) -> str:
         if self._state_dir is None:
             configured = self._settings.remote_state_dir
             if configured == "~" or configured.startswith("~/"):
-                result = await self._executor.run(bash('printf %s "$HOME"'))
-                configured = result.stdout.strip() + configured[1:]
+                configured = await self.home_dir() + configured[1:]
             self._state_dir = configured
         return self._state_dir
 

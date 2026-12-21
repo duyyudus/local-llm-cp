@@ -137,6 +137,19 @@ function mockFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Respon
     const payloads = profiles.map(({ id, command, run, created_at, updated_at, ...rest }) => rest);
     return json({ format: "llm-cp-profiles", version: 1, exported_at: null, profiles: payloads });
   }
+  if (path === "/profiles/parse-script") {
+    if (body.script.includes("$MODEL")) {
+      return json({ detail: "The script uses $MODEL, which it does not set" }, 422);
+    }
+    const { id, command, run, created_at, updated_at, ...payload } = makeProfile({
+      name: body.name ?? "from-script",
+      extra_args: ["--jinja", "-ts 1,1"],
+    });
+    return json(payload);
+  }
+  if (path.endsWith("/script")) {
+    return Promise.resolve(new Response("#!/usr/bin/env bash\n/opt/llama-server\n"));
+  }
   if (path === "/profiles/import") {
     return json({ created: ["gemma"], updated: [], skipped: ["qwen"] });
   }
@@ -506,6 +519,50 @@ describe("App", () => {
     );
     const imported = calls.find((call) => call.path === "/profiles/import");
     expect(imported?.body).toMatchObject({ profiles: [{ name: "qwen" }, { name: "gemma" }] });
+  });
+
+  it("exports a profile as a launch script", async () => {
+    profiles = [makeProfile({ name: "my qwen" })];
+    const blobs: Blob[] = [];
+    URL.createObjectURL = vi.fn((blob: Blob) => (blobs.push(blob), "blob:script"));
+    URL.revokeObjectURL = vi.fn();
+    let fileName = "";
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        fileName = this.download;
+      });
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Export .sh" }));
+    await waitFor(() => expect(click).toHaveBeenCalled());
+    expect(fileName).toBe("my-qwen.sh");
+    expect(await blobs[0].text()).toContain("/opt/llama-server");
+    click.mockRestore();
+  });
+
+  it("opens an imported .sh file as a new profile to review", async () => {
+    render(<App />);
+    await screen.findByRole("button", { name: "Import profiles" });
+    fireEvent.change(screen.getByTestId("import-file"), {
+      target: { files: [new File(["./llama-server --jinja"], "muse.sh")] },
+    });
+    expect(await screen.findByDisplayValue("muse")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "New profile" })).toBeInTheDocument();
+    expect(calls.some((call) => call.path === "/profiles" && call.method === "POST")).toBe(false);
+  });
+
+  it("keeps a pasted script open when it cannot be read", async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Paste launch script" }));
+    const dialog = screen.getByRole("dialog", { name: "Paste launch script" });
+    const script = within(dialog).getByRole("textbox", { name: "Launch script" });
+    fireEvent.change(script, { target: { value: "./llama-server -m $MODEL" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Continue" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("uses $MODEL");
+    fireEvent.change(script, { target: { value: "./llama-server --jinja" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Continue" }));
+    expect(await screen.findByDisplayValue("from-script")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Paste launch script" })).toBeNull();
   });
 
   it("rejects a file that is not a profile export", async () => {

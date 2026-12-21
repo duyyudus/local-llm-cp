@@ -133,7 +133,7 @@ export type SystemSnapshot = {
   processes: SystemProcess[];
 };
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function send(path: string, init?: RequestInit): Promise<Response> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
     ...init,
@@ -141,6 +141,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!response.ok) {
     throw new Error(await errorDetail(response));
   }
+  return response;
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await send(path, init);
   if (response.status === 204) {
     return undefined as T;
   }
@@ -192,6 +197,13 @@ export const api = {
     request<ImportResult>(`/profiles/import?on_conflict=${onConflict}`, {
       method: "POST",
       body: JSON.stringify(document),
+    }),
+  profileScript: async (id: string) => (await send(`/profiles/${id}/script`)).text(),
+  /** Reads a launch script into profile settings; nothing is saved. */
+  parseScript: (script: string, name?: string) =>
+    request<ProfilePayload>("/profiles/parse-script", {
+      method: "POST",
+      body: JSON.stringify({ script, name }),
     }),
   previewCommand: (payload: ProfilePayload, signal?: AbortSignal) =>
     request<CommandPreview>("/profiles/preview-command", {

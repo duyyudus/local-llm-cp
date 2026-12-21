@@ -1,12 +1,20 @@
 from __future__ import annotations
 
+import shlex
 from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from api_server.app.remote.engines.llama_cpp import LOOPBACK_FOR_WILDCARD, split_extra_args
+from api_server.app.remote.engines.llama_cpp import (
+    LOOPBACK_FOR_WILDCARD,
+    group_args,
+    split_equals,
+    split_extra_args,
+    take_value,
+)
 
 ENTRY_POINT = "main.py"
+VRAM_MODES = ("gpu-only", "highvram", "normalvram", "lowvram", "novram", "cpu")
 
 # Option name to the flag it switches on, in the order they appear on the command line.
 SWITCHES = {
@@ -87,6 +95,42 @@ def build_argv(profile: ProfileLike) -> list[str]:
     argv += [flag for name, flag in SWITCHES.items() if getattr(options, name)]
     argv += split_extra_args(profile.extra_args)
     return argv
+
+
+def parse_argv(argv: list[str], env: dict[str, str], cwd: str | None) -> dict[str, Any] | None:
+    if argv[0].rsplit("/", 1)[-1] != "uv" or argv[1:3] not in (
+        ["run", ENTRY_POINT],
+        ["run", f"./{ENTRY_POINT}"],
+    ):
+        return None
+    groups = group_args(split_equals(argv[3:]))
+    # `--listen` without an address means every interface.
+    host = "0.0.0.0" if ["--listen"] in groups else "127.0.0.1"
+    groups = [group for group in groups if group != ["--listen"]]
+    host = take_value(groups, {"--listen"}) or host
+    port = take_value(groups, {"--port"}, int) or 8188
+    options: dict[str, Any] = {}
+    for mode in VRAM_MODES:
+        if [f"--{mode}"] in groups and "vram_mode" not in options:
+            options["vram_mode"] = mode
+            groups = [group for group in groups if group != [f"--{mode}"]]
+    for name, flag in VALUES.items():
+        value = take_value(groups, {flag}, float if name == "reserve_vram" else str)
+        if value not in (None, ""):
+            options[name] = value
+    for name, flag in SWITCHES.items():
+        # Some switches also take values; those stay extra arguments.
+        if [flag] in groups:
+            options[name] = True
+            groups = [group for group in groups if group != [flag]]
+    return {
+        "executable_path": argv[0],
+        "working_dir": cwd,
+        "host": host,
+        "port": port,
+        "engine_options": options,
+        "extra_args": [shlex.join(group) for group in groups],
+    }
 
 
 def working_dir(profile: ProfileLike) -> str | None:

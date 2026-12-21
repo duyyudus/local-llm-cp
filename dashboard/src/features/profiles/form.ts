@@ -1,4 +1,4 @@
-import type { EngineOptions, Profile, ProfilePayload } from "../../api";
+import type { EngineOptions, ProfilePayload } from "../../api";
 
 export type EnvRow = { key: string; value: string };
 
@@ -207,7 +207,7 @@ function engineOf(name: string): Engine {
   return ENGINES.find((engine) => engine.value === name)?.value ?? "llama.cpp";
 }
 
-export function formFromProfile(profile: Profile): ProfileFormState {
+export function formFromProfile(profile: ProfilePayload): ProfileFormState {
   const engine = engineOf(profile.engine);
   const comfyui = engine === "comfyui";
   const options = profile.engine_options ?? {};

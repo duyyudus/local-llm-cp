@@ -7,6 +7,7 @@ import {
   type ImportConflict,
   type Profile,
   type ProfileExport,
+  type ProfilePayload,
 } from "../api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Logo } from "../components/Logo";
@@ -17,6 +18,7 @@ import { useMetricsStream } from "../features/metrics/useMetricsStream";
 import { ImportDialog } from "../features/profiles/ImportDialog";
 import { ProfileForm } from "../features/profiles/ProfileForm";
 import { ProfileList } from "../features/profiles/ProfileList";
+import { ScriptDialog } from "../features/profiles/ScriptDialog";
 import {
   emptyForm,
   formFromProfile,
@@ -24,8 +26,14 @@ import {
   type ProfileFormState,
 } from "../features/profiles/form";
 import { isActive } from "../features/profiles/status";
-import { exportFileName, importSummary, parseExport } from "../features/profiles/transfer";
-import { downloadJson } from "../lib/download";
+import {
+  exportFileName,
+  importSummary,
+  parseExport,
+  scriptFileName,
+  scriptName,
+} from "../features/profiles/transfer";
+import { downloadJson, downloadText } from "../lib/download";
 import { errorMessage } from "../lib/format";
 
 const PROFILE_POLL_MS = 2500;
@@ -55,6 +63,7 @@ export function App() {
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [confirmShutdown, setConfirmShutdown] = useState(false);
   const [shuttingDown, setShuttingDown] = useState(false);
+  const [pastingScript, setPastingScript] = useState(false);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [editorError, setEditorError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -177,6 +186,23 @@ export function App() {
     }
   }
 
+  async function exportScript(profile: Profile) {
+    setActionError(null);
+    try {
+      const script = await api.profileScript(profile.id);
+      downloadText(scriptFileName(profile), script, "text/x-shellscript");
+    } catch (reason) {
+      setActionError(`Export: ${errorMessage(reason)}`);
+    }
+  }
+
+  /** Open a script as a new profile, so what was read from it can be checked before saving. */
+  async function openScript(script: string, name?: string) {
+    const payload = await api.parseScript(script, name);
+    setPastingScript(false);
+    openNew(payload);
+  }
+
   async function runImport(document: ProfileExport, onConflict: ImportConflict) {
     setPendingImport(null);
     try {
@@ -192,6 +218,11 @@ export function App() {
     setActionError(null);
     setNotice(null);
     try {
+      const name = scriptName(file.name);
+      if (name !== null) {
+        await openScript(await file.text(), name);
+        return;
+      }
       const document = parseExport(await file.text());
       const names = new Set(profiles.map((profile) => profile.name));
       const conflicts = document.profiles
@@ -224,6 +255,11 @@ export function App() {
   function openEditor(profile: Profile | null) {
     setEditorError(null);
     setEditor({ id: profile?.id ?? null, form: profile ? formFromProfile(profile) : emptyForm });
+  }
+
+  function openNew(payload: ProfilePayload) {
+    setEditorError(null);
+    setEditor({ id: null, form: formFromProfile(payload) });
   }
 
   function startResize(event: React.PointerEvent<HTMLDivElement>) {
@@ -343,7 +379,9 @@ export function App() {
             onDuplicate={(profile) => void runAction(profile, () => api.duplicateProfile(profile.id))}
             onEdit={openEditor}
             onExport={(profile) => void exportProfiles(profile)}
+            onExportScript={(profile) => void exportScript(profile)}
             onImport={(file) => void chooseImport(file)}
+            onPasteScript={() => setPastingScript(true)}
             onReorder={(ids) => void reorder(ids)}
             onSelect={(profile) => setSelectedId(profile.id)}
             onStart={start}
@@ -377,6 +415,10 @@ export function App() {
           saving={saving}
           setForm={(form) => setEditor({ ...editor, form })}
         />
+      ) : null}
+
+      {pastingScript ? (
+        <ScriptDialog onCancel={() => setPastingScript(false)} onImport={openScript} />
       ) : null}
 
       {pendingImport ? (

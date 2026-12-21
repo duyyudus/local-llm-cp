@@ -19,10 +19,22 @@ export function parseExport(text: string): ProfileExport {
   return document as ProfileExport;
 }
 
+function slug(profile: Profile): string {
+  return profile.name.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || profile.id;
+}
+
 export function exportFileName(profile: Profile | null, now = new Date()): string {
   if (!profile) return `llm-cp-profiles-${now.toISOString().slice(0, 10)}.json`;
-  const slug = profile.name.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "");
-  return `llm-cp-profile-${slug || profile.id}.json`;
+  return `llm-cp-profile-${slug(profile)}.json`;
+}
+
+export function scriptFileName(profile: Profile): string {
+  return `${slug(profile)}.sh`;
+}
+
+/** The profile name for an imported script, or null when the file is not a script. */
+export function scriptName(fileName: string): string | null {
+  return /\.(sh|bash)$/i.test(fileName) ? fileName.replace(/\.[^.]+$/, "") : null;
 }
 
 export function importSummary(result: ImportResult): string {

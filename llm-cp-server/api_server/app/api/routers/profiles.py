@@ -3,14 +3,17 @@ from __future__ import annotations
 from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
+from fastapi.responses import PlainTextResponse
 
 from api_server.app.api.dependencies import RuntimeDep, SessionDep
 from api_server.app.remote.engines import read_defaults
+from api_server.app.remote.launch_script import render_script
 from api_server.app.schemas import (
     CommandPreview,
     EngineDefaultsQuery,
     ImportConflict,
     ImportResult,
+    LaunchScript,
     ListEnvelope,
     ProfileCreate,
     ProfileExport,
@@ -79,6 +82,18 @@ async def import_profiles(
     payload: ProfileExport, session: SessionDep, on_conflict: ImportConflict = "skip"
 ) -> ImportResult:
     return await profile_service.import_profiles(session, payload, on_conflict)
+
+
+@router.post("/profiles/parse-script", response_model=ProfileCreate)
+async def parse_script(payload: LaunchScript, runtime: RuntimeDep) -> ProfileCreate:
+    """Read a launch script into profile settings, to be reviewed and then created."""
+    return await profile_service.profile_from_script(runtime, payload)
+
+
+@router.get("/profiles/{profile_id}/script", response_class=PlainTextResponse)
+async def export_script(profile_id: str, session: SessionDep) -> PlainTextResponse:
+    profile = await profile_service.get_profile(session, profile_id)
+    return PlainTextResponse(render_script(profile), media_type="text/x-shellscript")
 
 
 @router.get("/profiles/{profile_id}", response_model=ProfileRead)

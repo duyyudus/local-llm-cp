@@ -1,12 +1,20 @@
 from __future__ import annotations
 
 import posixpath
+import shlex
 from typing import Any, Protocol
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
-from api_server.app.remote.engines.llama_cpp import LOOPBACK_FOR_WILDCARD, split_extra_args
+from api_server.app.remote.engines.llama_cpp import (
+    LOOPBACK_FOR_WILDCARD,
+    at_least,
+    group_args,
+    split_equals,
+    split_extra_args,
+    take_value,
+)
 from api_server.app.remote.executor import RemoteExecutor, bash
 
 LAUNCHER = "start.sh"
@@ -104,6 +112,39 @@ def build_argv(profile: ProfileLike) -> list[str]:
     # Last, so a flag repeated here wins over the form field.
     argv += split_extra_args(profile.extra_args)
     return argv
+
+
+def parse_argv(argv: list[str], env: dict[str, str], cwd: str | None) -> dict[str, Any] | None:
+    if argv[0].rsplit("/", 1)[-1] in ("bash", "sh") and len(argv) > 1:
+        argv = argv[1:]
+    launcher = posixpath.normpath(posixpath.join(cwd or "", argv[0]))
+    if posixpath.basename(launcher) != LAUNCHER:
+        return None
+    cwd = cwd or posixpath.dirname(launcher) or None
+    groups = group_args(split_equals(argv[1:]))
+    options: dict[str, Any] = {
+        "config": take_value(groups, {"--config"}),
+        "model_name": take_value(groups, {"--model-name"}),
+        "max_seq_len": take_value(groups, {"--max-seq-len"}, at_least(-1)),
+    }
+    splits = [group for group in groups if group[0] == "--gpu-split"]
+    if splits:
+        try:
+            options["gpu_split"] = [float(size) for size in splits[-1][1:]]
+            groups = [group for group in groups if group not in splits]
+        except ValueError:
+            pass
+    values = {
+        "executable_path": LAUNCHER if posixpath.dirname(launcher) == cwd else launcher,
+        "working_dir": cwd,
+        # Empty leaves the host to the config file.
+        "host": take_value(groups, {"--host"}) or "",
+        "engine_options": {key: value for key, value in options.items() if value is not None},
+    }
+    port = take_value(groups, {"--port"}, int)
+    if port is not None:
+        values["port"] = port
+    return {**values, "extra_args": [shlex.join(group) for group in groups]}
 
 
 def working_dir(profile: ProfileLike) -> str | None:

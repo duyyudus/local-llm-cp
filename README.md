@@ -6,7 +6,7 @@ servers on a GPU machine. It replaces a folder of launch scripts and the two SSH
 
 - **Profiles**: a saved server executable plus its arguments and environment variables.
   Create, edit, duplicate, delete, start and stop. Drag to reorder. Export to and import
-  from JSON.
+  from JSON or a `.sh` launch script.
 - **Console**: the live log of each running server, as you would see it in a terminal.
 - **GPUs**: per-GPU VRAM and compute usage, temperature, power, and which running profile
   holds how much VRAM.
@@ -92,6 +92,20 @@ another install. The file holds launch settings only, including environment vari
 check it for secrets before sharing. When an imported name already exists you choose
 whether to skip it, keep both, or overwrite the existing profile. The same is available
 from the API as `GET /profiles/export` and `POST /profiles/import?on_conflict=skip|rename|overwrite`.
+
+### Launch scripts
+
+A profile can also be created from an existing `.sh` launch script: choose the file with the
+import button, or paste it with the terminal button next to it. The script is read, not run, and
+opens as a new profile to check before saving. `cd`, variables, `export`, environment
+prefixes, line continuations and redirects are understood; scripts that need a real shell
+(command substitution, arrays, wildcards, `if`, pipes other than `tee`) are refused with the
+reason. Settings without a form field become extra arguments. The launch command can be
+`llama-server`, `uv run main.py` for ComfyUI or `start.sh` for tabbyAPI. **Export .sh** writes a
+profile back as a script; the profile's notes are not included.
+
+The API equivalents are `POST /profiles/parse-script` with `{"script": "...", "name": "..."}`,
+which returns a body for `POST /profiles`, and `GET /profiles/<id>/script`.
 
 ## Development
 

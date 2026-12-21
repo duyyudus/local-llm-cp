@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import posixpath
+import re
 import shlex
+from collections.abc import Callable
 from typing import Any, Protocol
 
 LOOPBACK_FOR_WILDCARD = {"", "0.0.0.0", "::", "[::]", "*"}
+NEGATIVE_NUMBER = re.compile(r"-\.?\d")
 
 
 class ProfileLike(Protocol):
@@ -31,6 +34,81 @@ def split_extra_args(lines: list[str]) -> list[str]:
             continue
         tokens.extend(shlex.split(text))
     return tokens
+
+
+def group_args(args: list[str]) -> list[list[str]]:
+    """Split arguments into flags with their values; a leading group may have no flag."""
+    groups: list[list[str]] = []
+    for arg in args:
+        is_flag = len(arg) > 1 and arg.startswith("-") and not NEGATIVE_NUMBER.match(arg)
+        if is_flag or not groups:
+            groups.append([arg])
+        else:
+            groups[-1].append(arg)
+    return groups
+
+
+def split_equals(args: list[str]) -> list[str]:
+    """Turn `--flag=value` into two arguments, for programs that accept both."""
+    result: list[str] = []
+    for arg in args:
+        flag, equals, value = arg.partition("=")
+        if arg.startswith("--") and equals and not value.startswith("-"):
+            result += [flag, value]
+        else:
+            result.append(arg)
+    return result
+
+
+def take_value(
+    groups: list[list[str]], flags: set[str], convert: Callable[[str], Any] = str
+) -> Any | None:
+    """Remove a flag from the groups and return its value.
+
+    The last one wins when it is repeated. A flag whose value does not convert stays, to be
+    kept as an extra argument.
+    """
+    found = [group for group in groups if group[0] in flags]
+    if not found or any(len(group) != 2 for group in found):
+        return None
+    try:
+        value = convert(found[-1][1])
+    except ValueError:
+        return None
+    groups[:] = [group for group in groups if group[0] not in flags]
+    return value
+
+
+def at_least(minimum: int) -> Callable[[str], int]:
+    def convert(text: str) -> int:
+        value = int(text)
+        if value < minimum:
+            raise ValueError(text)
+        return value
+
+    return convert
+
+
+def parse_argv(argv: list[str], env: dict[str, str], cwd: str | None) -> dict[str, Any] | None:
+    groups = group_args(argv[1:])
+    if groups and not groups[0][0].startswith("-"):
+        return None
+    # llama-server's own defaults, spelled out because a profile always has a port.
+    host = take_value(groups, {"--host"}) or env.get("LLAMA_ARG_HOST") or "127.0.0.1"
+    port = take_value(groups, {"--port"}, int) or env.get("LLAMA_ARG_PORT") or 8080
+    return {
+        "executable_path": argv[0],
+        "working_dir": cwd,
+        "model_path": take_value(groups, {"-m", "--model"}),
+        "alias": take_value(groups, {"-a", "--alias"}),
+        "host": host,
+        "port": port,
+        "ctx_size": take_value(groups, {"-c", "--ctx-size"}, at_least(0)),
+        "n_gpu_layers": take_value(
+            groups, {"-ngl", "--gpu-layers", "--n-gpu-layers"}, at_least(-1)
+        ),
+        "extra_args": [shlex.join(group) for group in groups],
+    }
 
 
 def validate(profile: ProfileLike) -> None:

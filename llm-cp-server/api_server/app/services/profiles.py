@@ -1,17 +1,21 @@
 from __future__ import annotations
 
 import logging
+from types import SimpleNamespace
 
 from fastapi import HTTPException
+from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api_server.app.remote.engines import command_line, get_engine
+from api_server.app.remote.engines import command_line, get_engine, read_defaults
 from api_server.app.remote.executor import RemoteUnavailableError
+from api_server.app.remote.launch_script import needs_home, parse_script
 from api_server.app.runtime import Runtime
 from api_server.app.schemas import (
     ImportConflict,
     ImportResult,
+    LaunchScript,
     ProfileCreate,
     ProfileExport,
     ProfileRead,
@@ -221,6 +225,27 @@ async def import_profiles(
         result.created.append(profile.name)
     await session.flush()
     return result
+
+
+async def profile_from_script(runtime: Runtime, payload: LaunchScript) -> ProfileCreate:
+    """Read a launch script into a profile without saving it."""
+    home = await runtime.processes.home_dir() if needs_home(payload.script) else None
+    try:
+        values = parse_script(payload.script, payload.name, home)
+        if "port" not in values:
+            defaults = await read_defaults(runtime.executor, SimpleNamespace(**values))
+            if not defaults or "port" not in defaults:
+                raise ValueError("Cannot tell the port from the config file; add --port")
+            values["port"] = defaults["port"]
+        return ProfileCreate.model_validate(values)
+    except ValidationError as exc:
+        detail = "; ".join(
+            ": ".join(filter(None, [".".join(map(str, error["loc"])), error["msg"]]))
+            for error in exc.errors()
+        )
+        raise HTTPException(status_code=422, detail=detail) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 async def delete_profile(session: AsyncSession, runtime: Runtime, profile: Profile) -> None:

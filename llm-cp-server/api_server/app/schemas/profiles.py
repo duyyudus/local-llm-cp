@@ -149,6 +149,12 @@ class ProfileExport(BaseModel):
     profiles: list[ProfileCreate]
 
 
+class LaunchScript(BaseModel):
+    script: str = Field(max_length=100_000)
+    # Suggested from the script when empty.
+    name: str | None = None
+
+
 class ImportResult(BaseModel):
     created: list[str]
     updated: list[str]

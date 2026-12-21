@@ -18,6 +18,18 @@ def get_engine(name: str) -> ModuleType:
         raise ValueError(f"Unsupported engine: {name}. Supported engines: {supported}") from exc
 
 
+def parse_argv(argv: list[str], env: dict[str, str], cwd: str | None) -> dict[str, Any]:
+    """Profile fields for a command line, the reverse of an engine's `build_argv`."""
+    for name in ("comfyui", "tabbyapi", "llama.cpp"):
+        values = ENGINES[name].parse_argv(argv, env, cwd)
+        if values is not None:
+            return {"engine": name, **values}
+    raise ValueError(
+        f"Cannot tell what `{shlex.join(argv[:3])}` launches. Supported commands are "
+        "llama-server, `uv run main.py` for ComfyUI and start.sh for tabbyAPI"
+    )
+
+
 async def read_defaults(executor: Any, source: Any) -> dict[str, Any] | None:
     """Values an engine takes from its own config files on the host for unset settings."""
     reader = getattr(get_engine(source.engine), "read_defaults", None)

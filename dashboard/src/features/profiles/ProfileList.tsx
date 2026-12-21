@@ -6,6 +6,7 @@ import {
   Play,
   Plus,
   Square,
+  SquareTerminal,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -37,7 +38,9 @@ export function ProfileList({
   onDuplicate,
   onDelete,
   onExport,
+  onExportScript,
   onImport,
+  onPasteScript,
   onReorder,
   onStart,
   onStop,
@@ -53,7 +56,9 @@ export function ProfileList({
   onDuplicate: (profile: Profile) => void;
   onDelete: (profile: Profile) => void;
   onExport: (profile: Profile | null) => void;
+  onExportScript: (profile: Profile) => void;
   onImport: (file: File) => void;
+  onPasteScript: () => void;
   onReorder: (ids: string[]) => void;
   onStart: (profile: Profile) => void;
   onStop: (profile: Profile) => void;
@@ -107,7 +112,7 @@ export function ProfileList({
         </h2>
         <div className="flex items-center gap-1">
           <input
-            accept=".json,application/json"
+            accept=".json,.sh,.bash,application/json"
             className="hidden"
             data-testid="import-file"
             onChange={(event) => {
@@ -121,16 +126,25 @@ export function ProfileList({
           />
           <button
             aria-label="Import profiles"
-            className="btn btn-sm btn-ghost"
+            className="btn btn-sm btn-ghost btn-square"
             onClick={() => fileInput.current?.click()}
-            title="Import profiles from a JSON file"
+            title="Import profiles from a JSON file, or one from a .sh launch script"
             type="button"
           >
             <Download className="h-4 w-4" />
           </button>
           <button
+            aria-label="Paste launch script"
+            className="btn btn-sm btn-ghost btn-square"
+            onClick={onPasteScript}
+            title="Create a profile from a pasted launch script"
+            type="button"
+          >
+            <SquareTerminal className="h-4 w-4" />
+          </button>
+          <button
             aria-label="Export all profiles"
-            className="btn btn-sm btn-ghost"
+            className="btn btn-sm btn-ghost btn-square"
             disabled={profiles.length === 0}
             onClick={() => onExport(null)}
             title="Export all profiles to a JSON file"
@@ -292,6 +306,15 @@ export function ProfileList({
                 >
                   <Upload className="h-3.5 w-3.5" />
                   Export
+                </button>
+                <button
+                  className="btn btn-xs btn-ghost"
+                  onClick={() => onExportScript(profile)}
+                  title="Export as a .sh launch script"
+                  type="button"
+                >
+                  <SquareTerminal className="h-3.5 w-3.5" />
+                  Export .sh
                 </button>
                 <button
                   className="btn btn-xs btn-ghost text-error"
