@@ -14,10 +14,13 @@ class ProfileLike(Protocol):
     executable_path: str
     working_dir: str | None
     model_path: str | None
+    mmproj_path: str | None
+    draft_model_path: str | None
     alias: str | None
     host: str
     port: int
     ctx_size: int | None
+    n_parallel: int | None
     n_gpu_layers: int | None
     engine_options: dict[str, Any]
     extra_args: list[str]
@@ -100,10 +103,15 @@ def parse_argv(argv: list[str], env: dict[str, str], cwd: str | None) -> dict[st
         "executable_path": argv[0],
         "working_dir": cwd,
         "model_path": take_value(groups, {"-m", "--model"}),
+        "mmproj_path": take_value(groups, {"-mm", "--mmproj"}),
+        "draft_model_path": take_value(
+            groups, {"-md", "--model-draft", "--spec-draft-model"}
+        ),
         "alias": take_value(groups, {"-a", "--alias"}),
         "host": host,
         "port": port,
         "ctx_size": take_value(groups, {"-c", "--ctx-size"}, at_least(0)),
+        "n_parallel": take_value(groups, {"-np", "--parallel"}, at_least(-1)),
         "n_gpu_layers": take_value(
             groups, {"-ngl", "--gpu-layers", "--n-gpu-layers"}, at_least(-1)
         ),
@@ -129,6 +137,10 @@ def build_argv(profile: ProfileLike) -> list[str]:
     argv = [executable(profile)]
     if profile.model_path:
         argv += ["--model", profile.model_path]
+    if profile.mmproj_path:
+        argv += ["--mmproj", profile.mmproj_path]
+    if profile.draft_model_path:
+        argv += ["-md", profile.draft_model_path]
     if profile.alias:
         argv += ["--alias", profile.alias]
     if profile.host:
@@ -136,6 +148,8 @@ def build_argv(profile: ProfileLike) -> list[str]:
     argv += ["--port", str(profile.port)]
     if profile.ctx_size is not None:
         argv += ["--ctx-size", str(profile.ctx_size)]
+    if profile.n_parallel is not None:
+        argv += ["--parallel", str(profile.n_parallel)]
     if profile.n_gpu_layers is not None:
         argv += ["--n-gpu-layers", str(profile.n_gpu_layers)]
     argv += split_extra_args(profile.extra_args)

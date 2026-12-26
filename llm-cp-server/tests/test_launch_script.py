@@ -15,7 +15,7 @@ CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1,2 \
 ./build/bin/llama-server \
   -m $M/Muse-30B-Q6_K_XL.gguf \
   --mmproj $M/mmproj-Q8_0.gguf -mmdev CUDA1 \
-  --spec-type draft-dflash --spec-draft-n-max 7 -ngld all -devd CUDA0 \
+  --spec-type draft-dflash --spec-draft-n-max 7 -md models/draft.gguf -ngld all -devd CUDA0 \
   -ngl all -sm tensor -ts 1,1 -fa on -fit off \
   -c 524288 -np 1 --jinja \
   --temp 1.0 \
@@ -30,14 +30,16 @@ def test_parse_llama_script() -> None:
         "executable_path": "/mnt/data/yllama.cpp/build/bin/llama-server",
         "working_dir": "/mnt/data/yllama.cpp",
         "model_path": "models/Muse-30B-GGUF/Muse-30B-Q6_K_XL.gguf",
+        "mmproj_path": "models/Muse-30B-GGUF/mmproj-Q8_0.gguf",
+        "draft_model_path": "models/draft.gguf",
         "alias": None,
         "host": "127.0.0.1",
         "port": 8080,
         "ctx_size": 524288,
+        "n_parallel": 1,
         # `-ngl all` is not a number, so it stays an argument.
         "n_gpu_layers": None,
         "extra_args": [
-            "--mmproj models/Muse-30B-GGUF/mmproj-Q8_0.gguf",
             "-mmdev CUDA1",
             "--spec-type draft-dflash",
             "--spec-draft-n-max 7",
@@ -48,7 +50,6 @@ def test_parse_llama_script() -> None:
             "-ts 1,1",
             "-fa on",
             "-fit off",
-            "-np 1",
             "--jinja",
             "--temp 1.0",
         ],
@@ -122,8 +123,11 @@ PROFILES = [
         "executable_path": "/opt/my llama/llama-server",
         "working_dir": "/srv/models",
         "model_path": "it's $HOME.gguf",
+        "mmproj_path": "my mmproj.gguf",
+        "draft_model_path": "draft.gguf",
         "alias": "q",
         "ctx_size": 0,
+        "n_parallel": 4,
         "n_gpu_layers": -1,
         "extra_args": ["--jinja", "--chat-template 'a b'", "--seed -1"],
         "env": {"CUDA_VISIBLE_DEVICES": "0,1", "NOTE": "a $b"},

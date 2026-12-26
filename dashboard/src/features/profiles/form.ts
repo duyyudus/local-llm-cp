@@ -47,6 +47,22 @@ export const COMFY_SWITCHES = [
   { key: "enable_manager", flag: "--enable-manager", hint: "Turn on ComfyUI-Manager" },
 ] as const;
 
+const CTX_STEP = 131072;
+
+/** Context sizes offered for a one-click choice: multiples of 128K up to 2M. */
+export const CTX_SIZES = Array.from({ length: 16 }, (_, index) => String(CTX_STEP * (index + 1)));
+
+// Extra arguments come last and would silently win over these fields.
+const FIELD_FLAGS = [
+  { label: "Multimodal projector", flags: ["-mm", "--mmproj"] },
+  { label: "Draft model path", flags: ["-md", "--model-draft", "--spec-draft-model"] },
+  { label: "Parallel streams", flags: ["-np", "--parallel"] },
+].map(({ label, flags }) => ({
+  label,
+  // Anywhere on a line that is not a comment.
+  pattern: new RegExp(`^(?!\\s*#)(?:.*\\s)?(${flags.join("|")})(?=[\\s=]|$)`, "m"),
+}));
+
 export type ComfySwitch = (typeof COMFY_SWITCHES)[number]["key"];
 
 export const COMFY_PATHS = [
@@ -77,10 +93,13 @@ export type ProfileFormState = {
   executable_path: string;
   working_dir: string;
   model_path: string;
+  mmproj_path: string;
+  draft_model_path: string;
   alias: string;
   host: string;
   port: string;
   ctx_size: string;
+  n_parallel: string;
   n_gpu_layers: string;
   comfy: ComfyFormState;
   tabby: TabbyFormState;
@@ -112,10 +131,13 @@ export const emptyForm: ProfileFormState = {
   executable_path: "",
   working_dir: "",
   model_path: "",
+  mmproj_path: "",
+  draft_model_path: "",
   alias: "",
   host: "0.0.0.0",
   port: "8080",
   ctx_size: "",
+  n_parallel: "",
   n_gpu_layers: "",
   comfy: emptyComfy,
   tabby: emptyTabby,
@@ -226,10 +248,13 @@ export function formFromProfile(profile: ProfilePayload): ProfileFormState {
       comfyui && profile.executable_path === DEFAULT_UV ? "" : profile.executable_path,
     working_dir: profile.working_dir ?? "",
     model_path: profile.model_path ?? "",
+    mmproj_path: profile.mmproj_path ?? "",
+    draft_model_path: profile.draft_model_path ?? "",
     alias: profile.alias ?? "",
     host: profile.host,
     port: String(profile.port),
     ctx_size: profile.ctx_size == null ? "" : String(profile.ctx_size),
+    n_parallel: profile.n_parallel == null ? "" : String(profile.n_parallel),
     n_gpu_layers: profile.n_gpu_layers == null ? "" : String(profile.n_gpu_layers),
     comfy: comfyui ? comfyFromOptions(options) : emptyComfy,
     tabby: engine === "tabbyapi" ? tabbyFromOptions(options) : emptyTabby,
@@ -267,10 +292,13 @@ export function payloadFromForm(form: ProfileFormState): ProfilePayload {
     executable_path: executable,
     working_dir: form.working_dir.trim() || null,
     model_path: llama ? form.model_path.trim() || null : null,
+    mmproj_path: llama ? form.mmproj_path.trim() || null : null,
+    draft_model_path: llama ? form.draft_model_path.trim() || null : null,
     alias: llama ? form.alias.trim() || null : null,
     host: form.host,
     port: Number(form.port),
     ctx_size: llama ? optionalInt(form.ctx_size) : null,
+    n_parallel: llama ? optionalInt(form.n_parallel) : null,
     n_gpu_layers: llama ? optionalInt(form.n_gpu_layers) : null,
     engine_options: engineOptions,
     extra_args: form.extra_args.split("\n").filter((line) => line.trim() !== ""),
@@ -308,11 +336,16 @@ export function validateForm(form: ProfileFormState): string | null {
   }
   for (const [label, value] of [
     ["Context size", form.ctx_size],
+    ["Parallel streams", form.n_parallel],
     ["GPU layers", form.n_gpu_layers],
   ]) {
     if (value.trim() !== "" && !Number.isInteger(Number(value))) {
       return `${label} must be a whole number`;
     }
+  }
+  for (const { label, pattern } of FIELD_FLAGS) {
+    const flag = pattern.exec(form.extra_args)?.[1];
+    if (flag) return `Set ${flag} in ${label}, not in the extra arguments`;
   }
   return null;
 }

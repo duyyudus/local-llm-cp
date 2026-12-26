@@ -22,7 +22,7 @@ from api_server.app.schemas import (
     ProfileUpdate,
     RunStatus,
 )
-from api_server.app.schemas.profiles import EXPORT_FORMAT, EXPORT_VERSION
+from api_server.app.schemas.profiles import EXPORT_FORMAT, EXPORT_VERSION, OPTIONAL_TEXT
 from common.db.models import Profile, Run, utcnow
 
 logger = logging.getLogger(__name__)
@@ -32,10 +32,13 @@ COPIED_FIELDS = (
     "executable_path",
     "working_dir",
     "model_path",
+    "mmproj_path",
+    "draft_model_path",
     "alias",
     "host",
     "port",
     "ctx_size",
+    "n_parallel",
     "n_gpu_layers",
     "notes",
 )
@@ -132,7 +135,7 @@ async def update_profile(
 ) -> Profile:
     changes = payload.model_dump(exclude_unset=True)
     # Only optional fields may be cleared; a null for any other field means "leave unchanged".
-    nullable = {"working_dir", "model_path", "alias", "ctx_size", "n_gpu_layers"}
+    nullable = {*OPTIONAL_TEXT, "ctx_size", "n_parallel", "n_gpu_layers"}
     changes = {key: value for key, value in changes.items() if value is not None or key in nullable}
     if "name" in changes:
         await _ensure_name_free(session, changes["name"], profile.id)

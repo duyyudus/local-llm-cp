@@ -54,10 +54,13 @@ function makeProfile(overrides: Partial<Profile> = {}): Profile {
     executable_path: "/opt/llama-server",
     working_dir: null,
     model_path: "/models/qwen-coder.gguf",
+    mmproj_path: null,
+    draft_model_path: null,
     alias: "qwen",
     host: "0.0.0.0",
     port: 8080,
     ctx_size: 32768,
+    n_parallel: null,
     n_gpu_layers: null,
     engine_options: {},
     extra_args: [],
@@ -311,6 +314,20 @@ describe("App", () => {
     fireEvent.change(screen.getByLabelText("Extra arguments", { exact: false }), {
       target: { value: "--jinja\n--parallel 2" },
     });
+    expect(create).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Extra arguments", { exact: false }), {
+      target: { value: "--jinja" },
+    });
+    fireEvent.change(screen.getByLabelText("Parallel streams"), { target: { value: "2" } });
+    fireEvent.change(screen.getByPlaceholderText("/path/to/mmproj.gguf"), {
+      target: { value: "/models/mmproj.gguf" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("/path/to/draft-model.gguf"), {
+      target: { value: "/models/draft.gguf" },
+    });
+    fireEvent.click(screen.getByLabelText("Context size"));
+    fireEvent.click(screen.getByRole("option", { name: "262144 (256K)" }));
+    expect(screen.queryByLabelText("Custom context size")).not.toBeInTheDocument();
     await waitFor(() =>
       expect(screen.getByTestId("command-preview")).toHaveTextContent(
         "/opt/llama-server --port 9001",
@@ -323,8 +340,31 @@ describe("App", () => {
       name: "new one",
       port: 9001,
       model_path: null,
-      extra_args: ["--jinja", "--parallel 2"],
+      mmproj_path: "/models/mmproj.gguf",
+      draft_model_path: "/models/draft.gguf",
+      ctx_size: 262144,
+      n_parallel: 2,
+      extra_args: ["--jinja"],
     });
+  });
+
+  it("takes any context size through the custom choice", async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "New profile" }));
+    const select = screen.getByLabelText("Context size");
+    expect(select).toHaveTextContent("model default");
+    fireEvent.click(select);
+    fireEvent.click(screen.getByRole("option", { name: "custom" }));
+    const input = screen.getByLabelText("Custom context size");
+    fireEvent.change(input, { target: { value: "8192" } });
+    expect(input).toHaveValue("8192");
+    // Typing a listed size does not close the field.
+    fireEvent.change(input, { target: { value: "131072" } });
+    expect(input).toBeInTheDocument();
+    expect(select).toHaveTextContent("custom");
+    fireEvent.click(select);
+    fireEvent.click(screen.getByRole("option", { name: "model default" }));
+    expect(input).not.toBeInTheDocument();
   });
 
   it("creates a ComfyUI profile from a repository folder", async () => {

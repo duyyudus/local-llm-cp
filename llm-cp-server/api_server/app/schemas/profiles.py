@@ -25,6 +25,8 @@ Host = Annotated[str, StringConstraints(strip_whitespace=True, max_length=255)]
 RunState = Literal["stopped", "starting", "ready", "running", "exited", "unknown"]
 ImportConflict = Literal["skip", "rename", "overwrite"]
 
+OPTIONAL_TEXT = ("working_dir", "model_path", "mmproj_path", "draft_model_path", "alias")
+
 EXPORT_FORMAT = "llm-cp-profiles"
 EXPORT_VERSION = 1
 
@@ -62,10 +64,13 @@ class ProfileBase(BaseModel):
     executable_path: RequiredText
     working_dir: str | None = None
     model_path: str | None = None
+    mmproj_path: str | None = None
+    draft_model_path: str | None = None
     alias: str | None = Field(default=None, max_length=255)
     host: Host = "0.0.0.0"
     port: int = Field(default=8080, ge=1, le=65535)
     ctx_size: int | None = Field(default=None, ge=0)
+    n_parallel: int | None = Field(default=None, ge=-1)
     n_gpu_layers: int | None = Field(default=None, ge=-1)
     engine_options: dict[str, Any] = Field(default_factory=dict)
     extra_args: list[str] = Field(default_factory=list)
@@ -75,7 +80,7 @@ class ProfileBase(BaseModel):
     _engine = field_validator("engine")(_validate_engine)
     _extra_args = field_validator("extra_args")(_validate_extra_args)
     _env = field_validator("env")(_validate_env)
-    _blank = field_validator("working_dir", "model_path", "alias")(_blank_to_none)
+    _blank = field_validator(*OPTIONAL_TEXT)(_blank_to_none)
 
 
 class ProfileCreate(ProfileBase):
@@ -91,17 +96,20 @@ class ProfileUpdate(BaseModel):
     executable_path: RequiredText | None = None
     working_dir: str | None = None
     model_path: str | None = None
+    mmproj_path: str | None = None
+    draft_model_path: str | None = None
     alias: str | None = Field(default=None, max_length=255)
     host: Host | None = None
     port: int | None = Field(default=None, ge=1, le=65535)
     ctx_size: int | None = Field(default=None, ge=0)
+    n_parallel: int | None = Field(default=None, ge=-1)
     n_gpu_layers: int | None = Field(default=None, ge=-1)
     engine_options: dict[str, Any] | None = None
     extra_args: list[str] | None = None
     env: dict[str, str] | None = None
     notes: str | None = None
 
-    _blank = field_validator("working_dir", "model_path", "alias")(_blank_to_none)
+    _blank = field_validator(*OPTIONAL_TEXT)(_blank_to_none)
 
     @field_validator("engine")
     @classmethod

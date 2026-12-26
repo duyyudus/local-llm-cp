@@ -35,10 +35,13 @@ export type ProfilePayload = {
   executable_path: string;
   working_dir: string | null;
   model_path: string | null;
+  mmproj_path: string | null;
+  draft_model_path: string | null;
   alias: string | null;
   host: string;
   port: number;
   ctx_size: number | null;
+  n_parallel: number | null;
   n_gpu_layers: number | null;
   engine_options: EngineOptions;
   extra_args: string[];

@@ -18,13 +18,16 @@ const profile: Profile = {
   executable_path: "/opt/llama-server",
   working_dir: null,
   model_path: "/models/qwen.gguf",
+  mmproj_path: "/models/mmproj.gguf",
+  draft_model_path: "/models/draft.gguf",
   alias: null,
   host: "0.0.0.0",
   port: 8080,
   ctx_size: 32768,
+  n_parallel: 2,
   n_gpu_layers: null,
   engine_options: {},
-  extra_args: ["--jinja", "--parallel 2"],
+  extra_args: ["--jinja"],
   env: { CUDA_VISIBLE_DEVICES: "0,1" },
   notes: "",
   command: "",
@@ -65,7 +68,10 @@ describe("profile form", () => {
       executable_path: "/opt/uv",
       working_dir: "/srv/ComfyUI",
       model_path: null,
+      mmproj_path: null,
+      draft_model_path: null,
       ctx_size: null,
+      n_parallel: null,
       port: 8188,
       engine_options: {
         vram_mode: "lowvram",
@@ -185,6 +191,14 @@ describe("profile form", () => {
     expect(validateForm({ ...valid, executable_path: " " })).toBe("Executable path is required");
     expect(validateForm({ ...valid, port: "70000" })).toBe("Port must be 1 to 65535");
     expect(validateForm({ ...valid, ctx_size: "8k" })).toBe("Context size must be a whole number");
+    expect(validateForm({ ...valid, n_parallel: "two" })).toBe(
+      "Parallel streams must be a whole number",
+    );
+    expect(validateForm({ ...valid, extra_args: "--jinja\n-np 2 \\" })).toMatch(/Parallel streams/);
+    expect(validateForm({ ...valid, extra_args: "--mmproj /a.gguf" })).toMatch(/Multimodal/);
+    expect(validateForm({ ...valid, extra_args: "--jinja -md /a.gguf" })).toMatch(/Draft model/);
+    expect(validateForm({ ...valid, extra_args: "--mmproj-url x\n-mmdev CUDA1" })).toBeNull();
+    expect(validateForm({ ...valid, extra_args: "# -np 2\n--parallel-x 1" })).toBeNull();
     expect(validateForm(valid)).toBeNull();
   });
 });

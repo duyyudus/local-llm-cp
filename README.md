@@ -45,13 +45,13 @@ plain text in `.env.local`, so a key is the safer choice. Host key checking is o
 
 ## Profiles
 
-Common settings have their own fields: executable, model path, alias, host, port, context
-size and GPU layers. Anything else goes in **Extra arguments**, one flag per line, so lines
-from an existing script can be pasted as they are:
+Common settings have their own fields: executable, model path, multimodal projector, draft
+model, alias, host, port, context size, parallel streams and GPU layers. Anything else goes in
+**Extra arguments**, one flag per line, so lines from an existing script can be pasted as they
+are:
 
 ```
 --flash-attn on \
---parallel 2
 --jinja
 ```
 

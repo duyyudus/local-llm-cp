@@ -10,6 +10,7 @@ import {
 import { api, type EngineDefaults } from "../../api";
 import { Select } from "../../components/Select";
 import { errorMessage } from "../../lib/format";
+import { ContextSizeField } from "./ContextSizeField";
 import { PathPicker } from "./PathPicker";
 import { RepoConfigs } from "./RepoConfigs";
 import {
@@ -38,7 +39,7 @@ type Picker = {
 };
 
 const EXTRA_ARGS_PLACEHOLDER: Record<Engine, string> = {
-  "llama.cpp": "--flash-attn on\n--parallel 2\n--jinja",
+  "llama.cpp": "--flash-attn on\n--jinja",
   comfyui: "--cuda-device 0\n--use-pytorch-cross-attention\n--verbose DEBUG",
   tabbyapi: "--gpu-lib cu12\n--model-name Qwen3-32B-exl3",
 };
@@ -238,6 +239,24 @@ export function ProfileForm({
         false,
         resolvePath(llamaRunDirectory(form), form.model_path),
       )}
+      {pathField(
+        "Multimodal projector (--mmproj)",
+        "/path/to/mmproj.gguf",
+        form.mmproj_path,
+        (current, path) => ({ ...current, mmproj_path: path }),
+        "Choose a multimodal projector file",
+        false,
+        resolvePath(llamaRunDirectory(form), form.mmproj_path),
+      )}
+      {pathField(
+        "Draft model path (-md)",
+        "/path/to/draft-model.gguf",
+        form.draft_model_path,
+        (current, path) => ({ ...current, draft_model_path: path }),
+        "Choose a draft model file",
+        false,
+        resolvePath(llamaRunDirectory(form), form.draft_model_path),
+      )}
       <label className="form-control sm:col-span-2">
         <span className="label-text">Alias</span>
         <input
@@ -248,14 +267,16 @@ export function ProfileForm({
         />
       </label>
       {hostAndPort}
+      <ContextSizeField onChange={(value) => update("ctx_size", value)} value={form.ctx_size} />
       <label className="form-control">
-        <span className="label-text">Context size</span>
+        <span className="label-text">Parallel streams</span>
         <input
           className="input input-bordered input-sm font-mono text-xs"
           inputMode="numeric"
-          onChange={(event) => update("ctx_size", event.target.value)}
-          placeholder="model default"
-          value={form.ctx_size}
+          onChange={(event) => update("n_parallel", event.target.value)}
+          placeholder="llama.cpp default"
+          title="Requests served at the same time (--parallel)"
+          value={form.n_parallel}
         />
       </label>
       <label className="form-control">

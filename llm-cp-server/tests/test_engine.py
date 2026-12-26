@@ -34,17 +34,24 @@ def test_build_argv_includes_only_set_fields() -> None:
 def test_build_argv_full_profile() -> None:
     profile = make_profile(
         model_path="/models/My Model.gguf",
+        mmproj_path="/models/mmproj.gguf",
+        draft_model_path="/models/draft.gguf",
         alias="qwen",
         host="127.0.0.1",
         port=9001,
         ctx_size=32768,
+        n_parallel=4,
         n_gpu_layers=99,
-        extra_args=["--flash-attn on \\", "", "# comment", '--chat-template "a b"', "-np 4"],
+        extra_args=["--flash-attn on \\", "", "# comment", '--chat-template "a b"'],
     )
     assert build_argv(profile) == [
         "/opt/llama/llama-server",
         "--model",
         "/models/My Model.gguf",
+        "--mmproj",
+        "/models/mmproj.gguf",
+        "-md",
+        "/models/draft.gguf",
         "--alias",
         "qwen",
         "--host",
@@ -53,14 +60,14 @@ def test_build_argv_full_profile() -> None:
         "9001",
         "--ctx-size",
         "32768",
+        "--parallel",
+        "4",
         "--n-gpu-layers",
         "99",
         "--flash-attn",
         "on",
         "--chat-template",
         "a b",
-        "-np",
-        "4",
     ]
 
 
